@@ -31,19 +31,20 @@ class SteamWebAPI:
         try:
             r = self._session.get(url, params=p, timeout=15)
             r.raise_for_status()
-            data = r.json()
         except requests.HTTPError as e:
             code = e.response.status_code if e.response is not None else None
-            logger.warning("steam_api_http_error", extra={"url": url, "status_code": code, "error": str(e)})
+            logger.warning("steam_api_http_error", extra={"url": url, "status_code": code})
             if code in (401, 403):
-                raise AuthError("Неверный API Key или недостаточно прав доступа") from e
-            raise NetworkError(f"HTTP ошибка Steam API: {e}") from e
-        except requests.RequestException as e:
-            logger.warning("steam_api_request_failed", extra={"url": url, "error": str(e)})
-            raise NetworkError(f"Сетевой запрос не удался: {e}") from e
-        except ValueError as e:
-            logger.warning("steam_api_invalid_json", extra={"url": url, "error": str(e)})
-            raise APIResponseError("Steam API вернул некорректный JSON") from e
+                raise AuthError("Неверный API Key или недостаточно прав доступа") from None
+            raise NetworkError(f"HTTP ошибка Steam API: {code}") from None
+        except requests.RequestException:
+            logger.warning("steam_api_request_failed", extra={"url": url})
+            raise NetworkError("Сетевой запрос к Steam не удался") from None
+        try:
+            data = r.json()
+        except ValueError:
+            logger.warning("steam_api_invalid_json", extra={"url": url})
+            raise APIResponseError("Steam API вернул некорректный JSON") from None
 
         if not isinstance(data, dict):
             logger.warning("steam_api_unexpected_payload_type", extra={"url": url, "payload_type": type(data).__name__})
@@ -69,7 +70,14 @@ class SteamWebAPI:
                 f"{STEAM_API_BASE}/ISteamUserStats/GetPlayerAchievements/v0001/",
                 {"appid": app_id, "steamid": self.steam_id, "l": "russian"}
             )
-            return data.get("playerstats", {}).get("achievements", [])
+            stats = data.get("playerstats", {})
+            rows = stats.get("achievements")
+            if stats.get("success") is False or not isinstance(rows, list) or not all(
+                isinstance(row, dict) and isinstance(row.get("apiname"), str)
+                and row.get("achieved") in (0, 1) for row in rows
+            ):
+                return []
+            return rows
         except Exception:
             logger.exception("steam_api_player_achievements_failed", extra={"app_id": app_id})
             return []

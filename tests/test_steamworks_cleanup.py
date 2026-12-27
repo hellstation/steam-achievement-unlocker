@@ -6,6 +6,7 @@ def test_shutdown_removes_appid_file(tmp_path, monkeypatch):
     appid = tmp_path / "steam_appid.txt"
     monkeypatch.setattr(sw, "_appid_file", appid)
     appid.write_text("730")
+    sw._owns_appid = True
     sw._lib = None
     sw.initialized = True
     sw.shutdown()

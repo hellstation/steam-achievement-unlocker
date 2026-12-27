@@ -24,9 +24,9 @@ def test_validate_dylib_html_rejected(tmp_path: Path):
     assert ok is False
 
 
-def test_validate_dylib_accepts_large_binaryish(tmp_path: Path):
+def test_validate_dylib_rejects_large_binaryish(tmp_path: Path):
     p = tmp_path / "libsteam_api.dylib"
     p.write_bytes(b"\xcf\xfa\xed\xfe" + b"\x00" * (120 * 1024))
     ok, reason = validate_dylib(p, host_machine="arm64")
-    assert ok is True
-    assert reason == ""
+    assert ok is False
+    assert reason

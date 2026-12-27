@@ -36,7 +36,7 @@ def first_run_wizard() -> tuple:
     ))
     console.print()
 
-    api_key  = Prompt.ask("[bold]Steam Web API Key[/bold]")
+    api_key  = Prompt.ask("[bold]Steam Web API Key[/bold]", password=True)
     steam_id = Prompt.ask("[bold]SteamID64[/bold]")
 
     return api_key.strip(), steam_id.strip()

@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 import os
+import tempfile
 
 from .constants import CONFIG_FILE, GAMES_CACHE_FILE
 
@@ -8,20 +9,21 @@ from .constants import CONFIG_FILE, GAMES_CACHE_FILE
 def _read_json(path: Path, default):
     if path.exists():
         try:
-            return json.loads(path.read_text(encoding="utf-8"))
+            data = json.loads(path.read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else default
         except Exception:
             pass
     return default
 
 
 def _write_json(path: Path, data):
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, path)
-    try:
-        os.chmod(path, 0o600)
-    except Exception:
-        pass
+    with tempfile.NamedTemporaryFile(dir=path.parent, mode="w", encoding="utf-8", delete=False) as tmp:
+        try:
+            json.dump(data, tmp, indent=2, ensure_ascii=False)
+            tmp.flush()
+            os.replace(tmp.name, path)
+        finally:
+            Path(tmp.name).unlink(missing_ok=True)
 
 
 def load_config() -> dict:

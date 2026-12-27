@@ -10,11 +10,11 @@ console = Console()
 
 
 def _is_valid_api_key(value: str) -> bool:
-    return len(value) == 32 and all(c in "0123456789abcdefABCDEF" for c in value)
+    return isinstance(value, str) and len(value) == 32 and all(c in "0123456789abcdefABCDEF" for c in value)
 
 
 def _is_valid_steam_id(value: str) -> bool:
-    return value.isdigit() and len(value) == 17
+    return isinstance(value, str) and value.isascii() and value.isdigit() and len(value) == 17
 
 
 def setup_credentials(
@@ -53,7 +53,7 @@ def setup_credentials(
         f"[dim]Аккаунт: SteamID [bold]···{steam_id[-6:]}[/bold] "
         f"· API Key [bold]···{api_key[-4:]}[/bold][/dim]"
     )
-    if Confirm.ask("Сменить аккаунт?", default=False):
+    if not non_interactive and Confirm.ask("Сменить аккаунт?", default=False):
         api_key, steam_id = first_run_wizard()
         while not _is_valid_api_key(api_key) or not _is_valid_steam_id(steam_id):
             console.print("[red]Проверьте формат: API Key = 32 hex-символа, SteamID64 = 17 цифр.[/red]")

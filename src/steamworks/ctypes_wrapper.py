@@ -1,4 +1,5 @@
 import ctypes
+import os
 import time
 import logging
 from pathlib import Path
@@ -13,11 +14,14 @@ class SteamworksCtypes:
         self._lib         = None
         self._stats_iface = None
         self.initialized  = False
+        self._owns_appid = False
         self._appid_file  = SCRIPT_DIR / "steam_appid.txt"
 
     def init(self, app_id: int, dylib_path: Path) -> tuple:
         try:
-            self._appid_file.write_text(str(app_id))
+            with self._appid_file.open("x") as stream:
+                self._owns_appid = True
+                stream.write(str(app_id))
         except Exception as e:
             logger.exception("steamworks_write_appid_failed", extra={"app_id": app_id})
             return False, f"Не удалось записать steam_appid.txt: {e}"
@@ -34,7 +38,12 @@ class SteamworksCtypes:
             init_fn = self._lib.SteamAPI_InitFlat
             init_fn.restype  = ctypes.c_int
             init_fn.argtypes = [ctypes.c_char_p]
-            result = init_fn(err_buf)
+            previous = os.getcwd()
+            try:
+                os.chdir(self._appid_file.parent)
+                result = init_fn(err_buf)
+            finally:
+                os.chdir(previous)
             if result != 0:
                 err_msg = err_buf.value.decode("utf-8", errors="replace")
                 logger.error("steamworks_init_flat_error", extra={"app_id": app_id, "code": result, "error": err_msg})
@@ -105,6 +114,27 @@ class SteamworksCtypes:
         except AttributeError:
             time.sleep(seconds)
 
+    def active_steam_id(self) -> str | None:
+        if not self.initialized:
+            return None
+        try:
+            get_id = self._lib.SteamAPI_ISteamUser_GetSteamID
+            get_id.argtypes = [ctypes.c_void_p]
+            get_id.restype = ctypes.c_uint64
+            for version in range(24, 18, -1):
+                accessor = getattr(self._lib, f"SteamAPI_SteamUser_v{version:03}", None)
+                if accessor is None:
+                    continue
+                accessor.argtypes = []
+                accessor.restype = ctypes.c_void_p
+                user = accessor()
+                if user:
+                    value = get_id(user)
+                    return str(value) if value else None
+        except (AttributeError, OSError, ctypes.ArgumentError):
+            logger.warning("steamworks_identity_unavailable")
+        return None
+
     def set_achievement(self, api_name: str) -> bool:
         if not self.initialized:
             return False
@@ -154,7 +184,9 @@ class SteamworksCtypes:
             logger.exception("steamworks_shutdown_failed")
         finally:
             try:
-                self._appid_file.unlink(missing_ok=True)
+                if self._owns_appid:
+                    self._appid_file.unlink(missing_ok=True)
+                    self._owns_appid = False
             except Exception:
                 logger.exception("steamworks_remove_appid_failed")
             self.initialized = False

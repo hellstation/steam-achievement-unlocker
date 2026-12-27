@@ -61,20 +61,19 @@ def apply_achievements(api: SteamWebAPI, game: dict, achievements: list, action:
     elif action == "2":
         targets = [a for a in achievements if a["unlocked"]]
         unlock, label = False, "заблокировать все"
-    elif action == "3":
-        idx = Prompt.ask("Номер достижения")
+    elif action in ("3", "4"):
         try:
-            a = achievements[int(idx) - 1]
-            targets, unlock, label = [a], True, f"разблокировать «{a['name']}»"
-        except (ValueError, IndexError):
-            console.print("[red]Неверный номер[/red]"); return
-    elif action == "4":
-        idx = Prompt.ask("Номер достижения")
-        try:
-            a = achievements[int(idx) - 1]
-            targets, unlock, label = [a], False, f"заблокировать «{a['name']}»"
-        except (ValueError, IndexError):
-            console.print("[red]Неверный номер[/red]"); return
+            number = int(Prompt.ask("Номер достижения"))
+        except ValueError:
+            number = 0
+        if not 1 <= number <= len(achievements):
+            console.print("[red]Неверный номер[/red]")
+            return
+        target = achievements[number - 1]
+        unlock = action == "3"
+        targets = [target] if target["unlocked"] != unlock else []
+        verb = "разблокировать" if unlock else "заблокировать"
+        label = f"{verb} «{target['name']}»"
     else:
         return
 
@@ -102,7 +101,7 @@ def apply_achievements(api: SteamWebAPI, game: dict, achievements: list, action:
         console.print("[red]Отмена — библиотека недоступна[/red]"); return
 
     sw = SteamworksCtypes()
-    success, failed, failed_names = 0, 0, []
+    accepted, failed_names = [], []
     stored = False
     try:
         console.print(f"\n[dim]Инициализация Steamworks (AppID {app_id})...[/dim]")
@@ -114,6 +113,10 @@ def apply_achievements(api: SteamWebAPI, game: dict, achievements: list, action:
                 extra={"app_id": app_id, "dylib": str(dylib), "info": info},
             )
             console.print(f"[red]✗ Ошибка:[/red]\n{info}")
+            return
+
+        if sw.active_steam_id() != api.steam_id:
+            console.print("[red]Не удалось подтвердить совпадение SteamID с клиентом. Запись отменена.[/red]")
             return
 
         logger.info(
@@ -133,24 +136,21 @@ def apply_achievements(api: SteamWebAPI, game: dict, achievements: list, action:
             for a in targets:
                 res = sw.set_achievement(a["id"]) if unlock else sw.clear_achievement(a["id"])
                 if res:
-                    a["unlocked"] = unlock
-                    a["unlock_time"] = int(time.time()) if unlock else 0
-                    success += 1
+                    accepted.append(a["id"])
                 else:
-                    failed += 1
                     failed_names.append(a["name"])
                 p.advance(task)
                 time.sleep(0.03)
 
         console.print("\n[dim]Сохранение на серверы Steam...[/dim]")
-        stored = sw.store_stats()
+        stored = bool(accepted) and sw.store_stats()
         logger.info(
             "apply_achievements_finished",
             extra={
                 "app_id": app_id,
                 "action": action,
-                "success": success,
-                "failed": failed,
+                "accepted": len(accepted),
+                "failed": len(failed_names),
                 "store_stats": bool(stored),
             },
         )
@@ -159,14 +159,24 @@ def apply_achievements(api: SteamWebAPI, game: dict, achievements: list, action:
 
     console.print()
     if stored:
-        console.print("[bold green]✓ Изменения сохранены в Steam![/bold green]")
-    else:
-        console.print("[yellow]⚠ StoreStats вернул false — обновите список (5)[/yellow]")
+        rows = api.get_player_achievements(app_id)
+        current = {row["apiname"]: row for row in rows}
+        if all(a["id"] in current for a in achievements):
+            for a in achievements:
+                row = current[a["id"]]
+                a["unlocked"] = row["achieved"] == 1
+                a["unlock_time"] = row.get("unlocktime", 0)
+            confirmed = sum(current[key]["achieved"] == unlock for key in accepted)
+            console.print(f"Steam подтвердил изменений: {confirmed} из {len(accepted)}")
+            if confirmed < len(accepted):
+                console.print("[yellow]Синхронизация может занять время. Обновите список (5).[/yellow]")
+        else:
+            console.print("[yellow]Нет подтверждения от Steam. Показаны прежние данные. Обновите список (5).[/yellow]")
+    elif accepted:
+        console.print("[yellow]Ошибка сохранения. Показаны прежние данные. Обновите список (5).[/yellow]")
 
-    if success:
-        console.print(f"[green]✓ Успешно: {success}[/green]")
-    if failed:
-        console.print(f"[red]✗ Ошибок: {failed}[/red]")
+    if failed_names:
+        console.print(f"[red]Ошибок: {len(failed_names)}[/red]")
         for n in failed_names[:5]:
             console.print(f"  [dim]- {n}[/dim]")
 
@@ -187,8 +197,11 @@ def achievement_menu(api: SteamWebAPI, game: dict, achievements: list):
         if action == "0":
             break
         elif action == "5":
-            achievements.clear()
-            achievements.extend(load_game_achievements(api, game))
+            refreshed = load_game_achievements(api, game)
+            if refreshed:
+                achievements[:] = refreshed
+            else:
+                console.print("[yellow]Не удалось обновить список. Показаны прежние данные.[/yellow]")
         elif action in ("1", "2", "3", "4"):
             apply_achievements(api, game, achievements, action)
         else:

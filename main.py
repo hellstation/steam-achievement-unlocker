@@ -2,7 +2,6 @@ import argparse
 import logging
 import os
 import platform
-import subprocess
 import sys
 import time
 
@@ -10,7 +9,6 @@ from rich.console import Console
 
 from src.api.steam_web_api import SteamWebAPI
 from src.config import load_games_cache, save_games_cache
-from src.constants import LOCAL_DYLIB
 from src.errors import (
     APIResponseError,
     AppError,
@@ -32,7 +30,6 @@ from src.exit_codes import (
 )
 from src.logging_utils import setup_logging
 from src.preflight import run_preflight
-from src.steamworks.dylib_manager import setup_dylib, validate_dylib
 from src.ui.achievement_menu import achievement_menu
 from src.ui.credentials import setup_credentials, show_profile
 from src.ui.game_selector import load_game_achievements, select_game
@@ -40,31 +37,6 @@ from src.ui.header import print_header
 
 console = Console()
 logger = logging.getLogger("steam_unlock")
-
-
-def _ensure_deps():
-    missing = []
-    try:
-        import requests
-    except ImportError:
-        missing.append("requests")
-    try:
-        import rich
-    except ImportError:
-        missing.append("rich")
-
-    if not missing:
-        return
-
-    print(f"[setup] Устанавливаю зависимости: {', '.join(missing)} ...")
-    try:
-        subprocess.check_call([sys.executable, "-m", "pip", "install", "--quiet"] + missing)
-        print("[setup] Готово. Перезапускаю...\n")
-        os.execv(sys.executable, [sys.executable] + sys.argv)
-    except Exception as e:
-        print(f"[!] Не удалось установить зависимости: {e}")
-        print(f"    Выполните вручную: pip3 install {' '.join(missing)}")
-        raise SystemExit(CONFIG_ERROR)
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -118,11 +90,11 @@ def _load_games_with_cache(api: SteamWebAPI, steam_id: str) -> tuple[list, str]:
         raise
 
     if live_games:
-        merged = _dedupe_games(live_games + cached_games)
-        cache[steam_id] = {"updated_at": int(time.time()), "games": merged}
+        fresh = _dedupe_games(live_games)
+        cache[steam_id] = {"updated_at": int(time.time()), "games": fresh}
         save_games_cache(cache)
-        logger.info("owned_games_loaded", extra={"steam_id": steam_id, "source": "live_plus_cache", "count": len(merged)})
-        return merged, "Steam API + кэш"
+        logger.info("owned_games_loaded", extra={"steam_id": steam_id, "source": "live", "count": len(fresh)})
+        return fresh, "Steam API"
 
     if cached_games:
         logger.warning(
@@ -192,23 +164,6 @@ def _run_app(args: argparse.Namespace) -> int:
 
     console.print("[green]✓[/green] Preflight: macOS · Python · Steam")
     logger.info("preflight_ok", extra={"steam_running": pre.steam_running})
-
-    if LOCAL_DYLIB.exists():
-        ok, reason = validate_dylib(LOCAL_DYLIB)
-        if ok:
-            console.print(f"[green]✓[/green] Steamworks SDK: [dim]{LOCAL_DYLIB.name}[/dim]")
-        else:
-            console.print(
-                f"[yellow]![/yellow] Steamworks SDK: невалидная локальная копия — {reason}"
-            )
-            try:
-                LOCAL_DYLIB.unlink(missing_ok=True)
-            except OSError:
-                pass
-            setup_dylib()
-    else:
-        setup_dylib()
-    console.print()
 
     api_key, steam_id = setup_credentials(
         api_key_override=args.api_key,
@@ -317,7 +272,6 @@ def run(argv: list[str] | None = None) -> int:
 
 
 def cli() -> None:
-    _ensure_deps()
     raise SystemExit(run(sys.argv[1:]))
 
 

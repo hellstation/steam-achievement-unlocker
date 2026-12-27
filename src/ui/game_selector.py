@@ -71,9 +71,12 @@ def load_game_achievements(api: SteamWebAPI, game: dict) -> list:
         return []
 
     player_map = {a["apiname"]: a for a in player_achs}
+    if not player_map or any(s["name"] not in player_map for s in schema):
+        console.print("[yellow]Steam не вернул полный прогресс. Запись недоступна.[/yellow]")
+        return []
     result = []
     for s in schema:
-        pa = player_map.get(s["name"], {})
+        pa = player_map[s["name"]]
         result.append({
             "id":          s["name"],
             "name":        s.get("displayName") or s["name"],

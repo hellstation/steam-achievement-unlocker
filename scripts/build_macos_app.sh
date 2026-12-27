@@ -37,7 +37,6 @@ lipo -info "$LAUNCHER_OUT" 2>/dev/null || true
 
 echo "==> PyInstaller..."
 # Prefer universal2 if this Python supports it; otherwise host arch.
-TARGET_ARCH_ARG=()
 if python3 - <<'PY'
 import sys, platform
 # PyInstaller universal2 needs a fat Python; skip if pure x86_64/arm64
@@ -53,9 +52,7 @@ sys.exit(1)
 PY
 then
   echo "    Python looks universal → target_arch=universal2"
-  # patch via env consumed in spec if we add it; for now pass CLI override
-  python3 -m PyInstaller --noconfirm --clean \
-    --target-arch universal2 \
+  SAU_TARGET_ARCH=universal2 python3 -m PyInstaller --noconfirm --clean \
     "$ROOT/SteamAchievementUnlocker.spec" || {
       echo "    universal2 failed, falling back to host arch"
       python3 -m PyInstaller --noconfirm --clean "$ROOT/SteamAchievementUnlocker.spec"
@@ -105,9 +102,9 @@ cat > "$BUNDLE/Contents/Info.plist" <<PLIST
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0.1</string>
+    <string>1.0.2</string>
     <key>CFBundleVersion</key>
-    <string>2</string>
+    <string>3</string>
     <key>LSMinimumSystemVersion</key>
     <string>11.0</string>
     <key>LSHighResolutionCapable</key>
@@ -132,8 +129,8 @@ echo ""
 echo "Приложение: $BUNDLE"
 echo "Запуск: open \"$BUNDLE\""
 echo ""
-echo "Intel:  нативный x86_64 payload"
-echo "Apple Silicon: launcher arm64 + payload через Rosetta (arch -x86_64)"
+echo "Архитектура CLI указана выше"
+echo "Apple Silicon: Rosetta нужна только для Intel-сборки"
 echo "  Если Rosetta нет: softwareupdate --install-rosetta --agree-to-license"
 echo ""
-echo "Версия бандла: 1.0.1"
+echo "Версия бандла: 1.0.2"

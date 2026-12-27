@@ -1,6 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 # Build: python3 -m PyInstaller --noconfirm SteamAchievementUnlocker.spec
 
+import os
 from pathlib import Path
 
 block_cipher = None
@@ -79,7 +80,7 @@ exe = EXE(
     console=True,
     disable_windowed_traceback=False,
     argv_emulation=False,
-    target_arch=None,
+    target_arch=os.environ.get("SAU_TARGET_ARCH"),
     codesign_identity=None,
     entitlements_file=None,
 )

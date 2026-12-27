@@ -19,12 +19,12 @@ def test_load_games_with_cache_uses_live_and_saves(monkeypatch):
         def get_owned_games(self):
             return [{"appid": 1, "name": "Live", "playtime_forever": 10}]
 
-    monkeypatch.setattr(main, "load_games_cache", lambda: {"sid": {"games": [{"appid": 1, "name": "Old", "playtime_forever": 1}]}})
+    monkeypatch.setattr(main, "load_games_cache", lambda: {"sid": {"games": [{"appid": 9, "name": "Old", "playtime_forever": 1}]}})
     saved = {}
     monkeypatch.setattr(main, "save_games_cache", lambda payload: saved.update(payload))
 
     games, source = main._load_games_with_cache(API(), "sid")
-    assert source == "Steam API + кэш"
+    assert source == "Steam API"
     assert len(games) == 1
     assert games[0]["playtime_forever"] == 10
     assert "sid" in saved

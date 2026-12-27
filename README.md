@@ -9,10 +9,14 @@
 
 ## Скачать
 
-[![Download macOS](https://img.shields.io/badge/Download-macOS_.app-blue?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/hellstation/steam-achievement-unlocker/releases/tag/v1.0.1)
-[![Release v1.0.1](https://img.shields.io/badge/Release-v1.0.1-brightgreen?style=for-the-badge&logo=github)](https://github.com/hellstation/steam-achievement-unlocker/releases/tag/v1.0.1)
+[![Download macOS](https://img.shields.io/badge/Download-macOS_.app-blue?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/hellstation/steam-achievement-unlocker/releases/tag/v1.0.2)
+[![Release v1.0.2](https://img.shields.io/badge/Release-v1.0.2-brightgreen?style=for-the-badge&logo=github)](https://github.com/hellstation/steam-achievement-unlocker/releases/tag/v1.0.2)
 
-**[↓ Скачать Steam-Achievement-Unlocker-macOS.zip (v1.0.1)](https://github.com/hellstation/steam-achievement-unlocker/releases/download/v1.0.1/Steam-Achievement-Unlocker-macOS.zip)**
+**[↓ Скачать Steam-Achievement-Unlocker-1.0.2.zip (v1.0.2)](https://github.com/hellstation/steam-achievement-unlocker/releases/download/v1.0.2/Steam-Achievement-Unlocker-1.0.2.zip)**
+
+SHA-256 архива v1.0.2 — `aa54f677c30bc0b02922f622faef6311f88b2829c7f1105ab9efd1125ff8e7cb`
+
+Сборка без подписи Developer ID и нотариального заверения Apple. На Apple Silicon для CLI требуется Rosetta.
 
 Все релизы: [Releases](https://github.com/hellstation/steam-achievement-unlocker/releases)
 
@@ -32,9 +36,9 @@
 
 ### Вариант 1 — готовое приложение (.app)
 
-1. Скачай zip с [релиза v1.0.1](https://github.com/hellstation/steam-achievement-unlocker/releases/tag/v1.0.1)  
+1. Скачай zip с [релиза v1.0.2](https://github.com/hellstation/steam-achievement-unlocker/releases/tag/v1.0.2)
    или напрямую:  
-   [Steam-Achievement-Unlocker-macOS.zip](https://github.com/hellstation/steam-achievement-unlocker/releases/download/v1.0.1/Steam-Achievement-Unlocker-macOS.zip)
+   [Steam-Achievement-Unlocker-1.0.2.zip](https://github.com/hellstation/steam-achievement-unlocker/releases/download/v1.0.2/Steam-Achievement-Unlocker-1.0.2.zip)
 2. Распакуй архив
 3. Перетащи `Steam Achievement Unlocker.app` в **Программы** (по желанию)
 4. **Первый запуск:** ПКМ по приложению → **Открыть** (Gatekeeper)
@@ -48,8 +52,7 @@
 softwareupdate --install-rosetta --agree-to-license
 ```
 
-`libsteam_api.dylib` при необходимости скачается в  
-`~/Library/Application Support/SteamAchievementUnlocker/`
+При первой записи выбери доверенную локальную библиотеку Steamworks. Приложение не скачивает её из интернета.
 
 ---
 
@@ -62,7 +65,7 @@ pip3 install -r requirements.txt
 python3 main.py
 ```
 
-> Зависимости (`requests`, `rich`) также ставятся автоматически при первом запуске, если их нет.
+> Установи зависимости перед запуском. Для проекта удобно создать виртуальное окружение через python3 -m venv .venv.
 
 Дополнительные флаги:
 
@@ -108,7 +111,13 @@ STEAM_AUTO_REFRESH_SECONDS=60 python3 main.py
    - `5` — обновить с сервера
    - `0` — назад
 
-Перед записью ачивок запрашивается подтверждение.
+### Запись достижений
+
+- Программа запрашивает подтверждение операции и сверяет SteamID64 с аккаунтом клиента. Если проверка не удалась, запись отменяется.
+- Автоматического скачивания библиотеки нет. При первой записи программа ищет libsteam_api.dylib в папке проекта (для .app в ~/Library/Application Support/SteamAchievementUnlocker/) и в установленных играх. Можно указать путь вручную.
+- Проверь источник файла перед подтверждением. SHA-256 запоминается рядом с локальной библиотекой в libsteam_api.sha256. Это позволяет заметить изменение файла, но не подтверждает его происхождение. Для повторного использования без ввода пути положи доверенную библиотеку в папку приложения, указанную выше.
+- При неполном ответе о прогрессе меню записи не открывается. После записи программа сверяет результат через Steam Web API. Если изменения ещё не видны, подожди и обнови список клавишей 5.
+- Флаг --non-interactive загружает библиотеку игр и завершает программу без вопросов. Для этого нужны сохранённые данные или оба параметра авторизации.
 
 ---
 

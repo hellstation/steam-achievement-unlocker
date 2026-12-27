@@ -1,7 +1,7 @@
 /*
  * Universal (x86_64 + arm64) entry point for the .app bundle.
  * Opens Terminal with a temp .command that runs the PyInstaller binary.
- * On Apple Silicon, prefers arch -x86_64 (Rosetta) when the payload is Intel.
+ * Let macOS select the native architecture when available.
  */
 #include <limits.h>
 #include <mach-o/dyld.h>
@@ -19,35 +19,25 @@ static int write_cmd(const char *path, const char *bin) {
     }
     fprintf(f, "#!/bin/bash\n");
     fprintf(f, "clear\n");
-    fprintf(f, "BIN=\"%s\"\n", bin);
+    fprintf(f, "rm -f -- \"$0\"\n");
+    fputs("BIN='", f);
+    for (const char *p = bin; *p; ++p) {
+        if (*p == '\'') fputs("'\\''", f);
+        else fputc(*p, f);
+    }
+    fputs("'\n", f);
     fprintf(f, "if [[ ! -x \"$BIN\" ]]; then\n");
     fprintf(f, "  echo \"Не найден бинарник: $BIN\"\n");
     fprintf(f, "  read -r -p \"Нажмите Enter...\"\n");
     fprintf(f, "  exit 1\n");
     fprintf(f, "fi\n");
-    fprintf(f, "if [[ \"$(uname -m)\" == \"arm64\" ]]; then\n");
-    fprintf(f, "  if arch -x86_64 /usr/bin/true 2>/dev/null; then\n");
-    fprintf(f, "    arch -x86_64 \"$BIN\"\n");
-    fprintf(f, "    status=$?\n");
-    fprintf(f, "  else\n");
-    fprintf(f, "    echo \"==============================================\"\n");
-    fprintf(f, "    echo \" Нужна Rosetta 2 (приложение собрано под Intel)\"\n");
-    fprintf(f, "    echo \" Установите командой:\"\n");
-    fprintf(f, "    echo \"   softwareupdate --install-rosetta --agree-to-license\"\n");
-    fprintf(f, "    echo \"==============================================\"\n");
-    fprintf(f, "    echo\n");
-    fprintf(f, "    \"$BIN\"\n");
-    fprintf(f, "    status=$?\n");
-    fprintf(f, "  fi\n");
-    fprintf(f, "else\n");
-    fprintf(f, "  \"$BIN\"\n");
-    fprintf(f, "  status=$?\n");
-    fprintf(f, "fi\n");
+    fprintf(f, "\"$BIN\"\n");
+    fprintf(f, "status=$?\n");
     fprintf(f, "echo\n");
     fprintf(f, "read -r -p \"Нажмите Enter чтобы закрыть...\"\n");
     fprintf(f, "exit $status\n");
     fclose(f);
-    chmod(path, 0755);
+    chmod(path, 0700);
     return 0;
 }
 

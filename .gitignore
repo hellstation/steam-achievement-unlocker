@@ -24,6 +24,7 @@ env/
 
 # Steamworks runtime artifacts (generated at run)
 libsteam_api.dylib
+libsteam_api.sha256
 steam_appid.txt
 
 # macOS
